@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1350" viewBox="0 0 1640 1350" font-family="Arial, Helvetica, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<rect width="1640" height="1350" fill="#fff"/>
+<text x="820.0" y="36" text-anchor="middle" font-size="24" font-weight="bold" fill="#111">Robot wiring</text>
+<rect x="700" y="70" width="260" height="1030" rx="9" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+<text x="830.0" y="92" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Arduino Uno R4 Minima</text>
+<text x="830.0" y="109" text-anchor="middle" font-size="12" fill="#555">phone connects to the USB-C port</text>
+<rect x="280" y="95" width="230" height="380" rx="9" fill="#fff4e5" stroke="#c77700" stroke-width="2"/>
+<text x="395.0" y="117" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">DRV8833 motor driver</text>
+<polyline points="700,140 610,140 610,140 510,140" fill="none" stroke="#8a3ffc" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="140" r="4.5" fill="#8a3ffc"/>
+<circle cx="510" cy="140" r="4.5" fill="#8a3ffc"/>
+<text x="708" y="145" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D8</text>
+<text x="504" y="145" text-anchor="end" font-size="13" fill="#222">STBY</text>
+<polyline points="700,184 610,184 610,184 510,184" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="184" r="4.5" fill="#d62728"/>
+<circle cx="510" cy="184" r="4.5" fill="#d62728"/>
+<text x="708" y="189" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D9</text>
+<text x="504" y="189" text-anchor="end" font-size="13" fill="#222">AIN1</text>
+<polyline points="700,228 610,228 610,228 510,228" fill="none" stroke="#ff7f0e" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="228" r="4.5" fill="#ff7f0e"/>
+<circle cx="510" cy="228" r="4.5" fill="#ff7f0e"/>
+<text x="708" y="233" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D10</text>
+<text x="504" y="233" text-anchor="end" font-size="13" fill="#222">AIN2</text>
+<polyline points="700,272 610,272 610,272 510,272" fill="none" stroke="#2ca02c" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="272" r="4.5" fill="#2ca02c"/>
+<circle cx="510" cy="272" r="4.5" fill="#2ca02c"/>
+<text x="708" y="277" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D5</text>
+<text x="504" y="277" text-anchor="end" font-size="13" fill="#222">BIN1</text>
+<polyline points="700,316 610,316 610,316 510,316" fill="none" stroke="#17becf" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="316" r="4.5" fill="#17becf"/>
+<circle cx="510" cy="316" r="4.5" fill="#17becf"/>
+<text x="708" y="321" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D6</text>
+<text x="504" y="321" text-anchor="end" font-size="13" fill="#222">BIN2</text>
+<text x="290" y="385" text-anchor="start" font-size="12" fill="#222">BO = left motor, AO = right motor</text>
+<polyline points="175,415 175,415 175,415 280,415" fill="none" stroke="#c05000" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="175" cy="415" r="4.5" fill="#c05000"/>
+<circle cx="280" cy="415" r="4.5" fill="#c05000"/>
+<text x="288" y="420" text-anchor="start" font-size="12" font-weight="bold" fill="#c05000">VM</text>
+<polyline points="225,445 225,445 225,445 280,445" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="225" cy="445" r="4.5" fill="#222"/>
+<circle cx="280" cy="445" r="4.5" fill="#222"/>
+<text x="288" y="450" text-anchor="start" font-size="12" font-weight="bold" fill="#222">GND</text>
+<text x="288" y="284" text-anchor="start" font-size="12" font-weight="bold" fill="#222">BO1</text>
+<text x="288" y="304" text-anchor="start" font-size="12" font-weight="bold" fill="#222">BO2</text>
+<text x="288" y="334" text-anchor="start" font-size="12" font-weight="bold" fill="#222">AO1</text>
+<text x="288" y="354" text-anchor="start" font-size="12" font-weight="bold" fill="#222">AO2</text>
+<rect x="280" y="500" width="230" height="170" rx="9" fill="#eef9ee" stroke="#2e8b2e" stroke-width="2"/>
+<text x="395.0" y="522" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">LEFT motor (motor 1)</text>
+<text x="395.0" y="539" text-anchor="middle" font-size="12" fill="#555">DC motor + hall encoder (6 pins)</text>
+<polyline points="280,280 270,280 270,555 280,555" fill="none" stroke="#8a3ffc" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="280" cy="280" r="4.5" fill="#8a3ffc"/>
+<circle cx="280" cy="555" r="4.5" fill="#8a3ffc"/>
+<text x="288" y="559" text-anchor="start" font-size="12" font-weight="bold" fill="#222">M+</text>
+<polyline points="280,300 260,300 260,575 280,575" fill="none" stroke="#17becf" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="280" cy="300" r="4.5" fill="#17becf"/>
+<circle cx="280" cy="575" r="4.5" fill="#17becf"/>
+<text x="288" y="579" text-anchor="start" font-size="12" font-weight="bold" fill="#222">M-</text>
+<polyline points="200,620 200,620 200,620 280,620" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="200" cy="620" r="4.5" fill="#d62728"/>
+<circle cx="280" cy="620" r="4.5" fill="#d62728"/>
+<text x="288" y="624" text-anchor="start" font-size="12" font-weight="bold" fill="#d62728">VCC 5V</text>
+<polyline points="225,640 225,640 225,640 280,640" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="225" cy="640" r="4.5" fill="#222"/>
+<circle cx="280" cy="640" r="4.5" fill="#222"/>
+<text x="288" y="644" text-anchor="start" font-size="12" font-weight="bold" fill="#222">GND</text>
+<polyline points="700,550 600,550 600,550 510,550" fill="none" stroke="#8a3ffc" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="550" r="4.5" fill="#8a3ffc"/>
+<circle cx="510" cy="550" r="4.5" fill="#8a3ffc"/>
+<text x="708" y="555" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D2</text>
+<text x="504" y="555" text-anchor="end" font-size="12" fill="#222">A (encoder)</text>
+<polyline points="700,594 590,594 590,594 510,594" fill="none" stroke="#555" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="594" r="4.5" fill="#555"/>
+<circle cx="510" cy="594" r="4.5" fill="#555"/>
+<text x="708" y="599" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D4</text>
+<text x="504" y="599" text-anchor="end" font-size="12" fill="#222">B (encoder)</text>
+<rect x="280" y="690" width="230" height="170" rx="9" fill="#eef9ee" stroke="#2e8b2e" stroke-width="2"/>
+<text x="395.0" y="712" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">RIGHT motor (motor 2)</text>
+<text x="395.0" y="729" text-anchor="middle" font-size="12" fill="#555">DC motor + hall encoder (6 pins)</text>
+<polyline points="280,330 250,330 250,745 280,745" fill="none" stroke="#8a3ffc" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="280" cy="330" r="4.5" fill="#8a3ffc"/>
+<circle cx="280" cy="745" r="4.5" fill="#8a3ffc"/>
+<text x="288" y="749" text-anchor="start" font-size="12" font-weight="bold" fill="#222">M+</text>
+<polyline points="280,350 240,350 240,765 280,765" fill="none" stroke="#17becf" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="280" cy="350" r="4.5" fill="#17becf"/>
+<circle cx="280" cy="765" r="4.5" fill="#17becf"/>
+<text x="288" y="769" text-anchor="start" font-size="12" font-weight="bold" fill="#222">M-</text>
+<polyline points="200,810 200,810 200,810 280,810" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="200" cy="810" r="4.5" fill="#d62728"/>
+<circle cx="280" cy="810" r="4.5" fill="#d62728"/>
+<text x="288" y="814" text-anchor="start" font-size="12" font-weight="bold" fill="#d62728">VCC 5V</text>
+<polyline points="225,830 225,830 225,830 280,830" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="225" cy="830" r="4.5" fill="#222"/>
+<circle cx="280" cy="830" r="4.5" fill="#222"/>
+<text x="288" y="834" text-anchor="start" font-size="12" font-weight="bold" fill="#222">GND</text>
+<polyline points="700,740 600,740 600,740 510,740" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="740" r="4.5" fill="#d62728"/>
+<circle cx="510" cy="740" r="4.5" fill="#d62728"/>
+<text x="708" y="745" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D3</text>
+<text x="504" y="745" text-anchor="end" font-size="12" fill="#222">A (encoder)</text>
+<polyline points="700,784 590,784 590,784 510,784" fill="none" stroke="#555" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="784" r="4.5" fill="#555"/>
+<circle cx="510" cy="784" r="4.5" fill="#555"/>
+<text x="708" y="789" text-anchor="start" font-size="13" font-weight="bold" fill="#222">D7</text>
+<text x="504" y="789" text-anchor="end" font-size="12" fill="#222">B (encoder)</text>
+<rect x="280" y="890" width="230" height="140" rx="9" fill="#fdeaea" stroke="#b00020" stroke-width="2"/>
+<text x="395.0" y="912" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Battery holder</text>
+<text x="395.0" y="929" text-anchor="middle" font-size="12" fill="#555">powers all 3 motors</text>
+<text x="290" y="950" text-anchor="start" font-size="12" fill="#222">+ (bottom): DRV8833 VM and</text>
+<text x="290" y="966" text-anchor="start" font-size="12" fill="#222">ULN2003 +  (orange wire)</text>
+<text x="290" y="990" text-anchor="start" font-size="12" fill="#222">- (left): common GND (black)</text>
+<polyline points="225,1010 225,1010 225,1010 280,1010" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="225" cy="1010" r="4.5" fill="#222"/>
+<circle cx="280" cy="1010" r="4.5" fill="#222"/>
+<text x="288" y="1015" text-anchor="start" font-size="16" font-weight="bold" fill="#222">-</text>
+<polyline points="380,1030 380,1300" fill="none" stroke="#c05000" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="380" cy="1030" r="4.5" fill="#c05000"/>
+<circle cx="380" cy="1300" r="4.5" fill="#c05000"/>
+<text x="388" y="1052" text-anchor="start" font-size="16" font-weight="bold" fill="#c05000">+</text>
+<rect x="1090" y="95" width="260" height="190" rx="9" fill="#f3ecff" stroke="#6b3fb5" stroke-width="2"/>
+<text x="1220.0" y="117" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">HC-SR04 ultrasonic</text>
+<text x="1220.0" y="134" text-anchor="middle" font-size="12" fill="#555">mounted at the front, facing forward</text>
+<polyline points="960,150 1020,150 1020,150 1090,150" fill="none" stroke="#8a3ffc" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="150" r="4.5" fill="#8a3ffc"/>
+<circle cx="1090" cy="150" r="4.5" fill="#8a3ffc"/>
+<text x="952" y="155" text-anchor="end" font-size="13" font-weight="bold" fill="#222">D11</text>
+<text x="1096" y="155" text-anchor="start" font-size="13" fill="#222">TRIG</text>
+<polyline points="960,194 1040,194 1040,194 1090,194" fill="none" stroke="#ff7f0e" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="194" r="4.5" fill="#ff7f0e"/>
+<circle cx="1090" cy="194" r="4.5" fill="#ff7f0e"/>
+<text x="952" y="199" text-anchor="end" font-size="13" font-weight="bold" fill="#222">D12</text>
+<text x="1096" y="199" text-anchor="start" font-size="13" fill="#222">ECHO</text>
+<polyline points="1350,235 1450,235 1450,235 1450,235" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1350" cy="235" r="4.5" fill="#d62728"/>
+<circle cx="1450" cy="235" r="4.5" fill="#d62728"/>
+<text x="1344" y="240" text-anchor="end" font-size="12" font-weight="bold" fill="#d62728">VCC (5V)</text>
+<polyline points="1350,258 1480,258 1480,258 1480,258" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1350" cy="258" r="4.5" fill="#222"/>
+<circle cx="1480" cy="258" r="4.5" fill="#222"/>
+<text x="1344" y="263" text-anchor="end" font-size="12" font-weight="bold" fill="#222">GND</text>
+<rect x="1090" y="320" width="260" height="250" rx="9" fill="#fff9db" stroke="#b8860b" stroke-width="2"/>
+<text x="1220.0" y="342" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">ULN2003 + 28BYJ-48 stepper</text>
+<text x="1220.0" y="359" text-anchor="middle" font-size="12" fill="#555">tilts the phone</text>
+<polyline points="960,375 1000.0,375 1000.0,375 1090,375" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="375" r="4.5" fill="#d62728"/>
+<circle cx="1090" cy="375" r="4.5" fill="#d62728"/>
+<text x="952" y="380" text-anchor="end" font-size="13" font-weight="bold" fill="#222">A0</text>
+<text x="1096" y="380" text-anchor="start" font-size="13" fill="#222">IN1</text>
+<polyline points="960,415 1010.0,415 1010.0,415 1090,415" fill="none" stroke="#2ca02c" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="415" r="4.5" fill="#2ca02c"/>
+<circle cx="1090" cy="415" r="4.5" fill="#2ca02c"/>
+<text x="952" y="420" text-anchor="end" font-size="13" font-weight="bold" fill="#222">A1</text>
+<text x="1096" y="420" text-anchor="start" font-size="13" fill="#222">IN2</text>
+<polyline points="960,455 1020.0,455 1020.0,455 1090,455" fill="none" stroke="#1f77b4" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="455" r="4.5" fill="#1f77b4"/>
+<circle cx="1090" cy="455" r="4.5" fill="#1f77b4"/>
+<text x="952" y="460" text-anchor="end" font-size="13" font-weight="bold" fill="#222">A2</text>
+<text x="1096" y="460" text-anchor="start" font-size="13" fill="#222">IN3</text>
+<polyline points="960,495 1030.0,495 1030.0,495 1090,495" fill="none" stroke="#ff7f0e" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="495" r="4.5" fill="#ff7f0e"/>
+<circle cx="1090" cy="495" r="4.5" fill="#ff7f0e"/>
+<text x="952" y="500" text-anchor="end" font-size="13" font-weight="bold" fill="#222">A3</text>
+<text x="1096" y="500" text-anchor="start" font-size="13" fill="#222">IN4</text>
+<polyline points="1350,525 1510,525 1510,525 1510,525" fill="none" stroke="#c05000" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1350" cy="525" r="4.5" fill="#c05000"/>
+<circle cx="1510" cy="525" r="4.5" fill="#c05000"/>
+<text x="1344" y="530" text-anchor="end" font-size="12" font-weight="bold" fill="#c05000">+ (battery +)</text>
+<polyline points="1350,548 1480,548 1480,548 1480,548" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1350" cy="548" r="4.5" fill="#222"/>
+<circle cx="1480" cy="548" r="4.5" fill="#222"/>
+<text x="1344" y="553" text-anchor="end" font-size="12" font-weight="bold" fill="#222">- (GND)</text>
+<rect x="1090" y="610" width="260" height="330" rx="9" fill="#e6f7fb" stroke="#0f7f99" stroke-width="2"/>
+<text x="1220.0" y="632" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">2 x VL53L0X hole sensors</text>
+<text x="1220.0" y="649" text-anchor="middle" font-size="12" fill="#555">one in front of each wheel, looking down</text>
+<polyline points="960,672 1010,672 1010,672 1090,672" fill="none" stroke="#1f77b4" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="672" r="4.5" fill="#1f77b4"/>
+<circle cx="1090" cy="672" r="4.5" fill="#1f77b4"/>
+<text x="952" y="677" text-anchor="end" font-size="13" font-weight="bold" fill="#222">A4</text>
+<text x="1096" y="677" text-anchor="start" font-size="13" fill="#222">SDA (both sensors)</text>
+<polyline points="960,716 1030,716 1030,716 1090,716" fill="none" stroke="#2ca02c" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="716" r="4.5" fill="#2ca02c"/>
+<circle cx="1090" cy="716" r="4.5" fill="#2ca02c"/>
+<text x="952" y="721" text-anchor="end" font-size="13" font-weight="bold" fill="#222">A5</text>
+<text x="1096" y="721" text-anchor="start" font-size="13" fill="#222">SCL (both sensors)</text>
+<polyline points="960,760 1050,760 1050,760 1090,760" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="760" r="4.5" fill="#d62728"/>
+<circle cx="1090" cy="760" r="4.5" fill="#d62728"/>
+<text x="952" y="765" text-anchor="end" font-size="13" font-weight="bold" fill="#222">D1</text>
+<text x="1096" y="765" text-anchor="start" font-size="13" fill="#222">XSHUT of the LEFT sensor</text>
+<polyline points="960,804 1070,804 1070,804 1090,804" fill="none" stroke="#ff7f0e" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="804" r="4.5" fill="#ff7f0e"/>
+<circle cx="1090" cy="804" r="4.5" fill="#ff7f0e"/>
+<text x="952" y="809" text-anchor="end" font-size="13" font-weight="bold" fill="#222">D13</text>
+<text x="1096" y="809" text-anchor="start" font-size="13" fill="#222">XSHUT of the RIGHT sensor</text>
+<polyline points="1350,845 1450,845 1450,845 1450,845" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1350" cy="845" r="4.5" fill="#d62728"/>
+<circle cx="1450" cy="845" r="4.5" fill="#d62728"/>
+<text x="1344" y="850" text-anchor="end" font-size="12" font-weight="bold" fill="#d62728">VIN (5V), both</text>
+<polyline points="1350,868 1480,868 1480,868 1480,868" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="1350" cy="868" r="4.5" fill="#222"/>
+<circle cx="1480" cy="868" r="4.5" fill="#222"/>
+<text x="1344" y="873" text-anchor="end" font-size="12" font-weight="bold" fill="#222">GND, both</text>
+<text x="1100" y="900" text-anchor="start" font-size="12" fill="#222">XSHUT gives each its own address</text>
+<text x="1100" y="916" text-anchor="start" font-size="11" fill="#222">(left 0x30, right 0x31). Library: Adafruit VL53L0X</text>
+<polyline points="700,1050 200,1050 200,620" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="1050" r="4.5" fill="#d62728"/>
+<circle cx="200" cy="620" r="4.5" fill="#d62728"/>
+<text x="708" y="1055" text-anchor="start" font-size="13" font-weight="bold" fill="#d62728">5V</text>
+<polyline points="700,1075 225,1075 225,445" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="700" cy="1075" r="4.5" fill="#222"/>
+<circle cx="225" cy="445" r="4.5" fill="#222"/>
+<text x="708" y="1080" text-anchor="start" font-size="13" font-weight="bold" fill="#222">GND</text>
+<polyline points="960,1050 1450,1050 1450,235" fill="none" stroke="#d62728" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="1050" r="4.5" fill="#d62728"/>
+<circle cx="1450" cy="235" r="4.5" fill="#d62728"/>
+<text x="952" y="1055" text-anchor="end" font-size="13" font-weight="bold" fill="#d62728">5V</text>
+<polyline points="960,1075 1480,1075 1480,258" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="960" cy="1075" r="4.5" fill="#222"/>
+<circle cx="1480" cy="258" r="4.5" fill="#222"/>
+<text x="952" y="1080" text-anchor="end" font-size="13" font-weight="bold" fill="#222">GND</text>
+<polyline points="175,415 175,1300 1510,1300 1510,525" fill="none" stroke="#c05000" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="380" cy="1300" r="4" fill="#c05000"/>
+<text x="169" y="1318" text-anchor="start" font-size="12" font-weight="bold" fill="#c05000">battery +</text>
+<circle cx="200" cy="620" r="4" fill="#d62728"/>
+<circle cx="200" cy="810" r="4" fill="#d62728"/>
+<circle cx="225" cy="445" r="4" fill="#222"/>
+<circle cx="225" cy="640" r="4" fill="#222"/>
+<circle cx="225" cy="830" r="4" fill="#222"/>
+<circle cx="225" cy="1010" r="4" fill="#222"/>
+<circle cx="1450" cy="235" r="4" fill="#d62728"/>
+<circle cx="1450" cy="845" r="4" fill="#d62728"/>
+<circle cx="1480" cy="258" r="4" fill="#222"/>
+<circle cx="1480" cy="548" r="4" fill="#222"/>
+<circle cx="1480" cy="868" r="4" fill="#222"/>
+<text x="200" y="610" text-anchor="middle" font-size="12" font-weight="bold" fill="#d62728">5V</text>
+<text x="231" y="432" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">GND</text>
+<text x="1450" y="222" text-anchor="middle" font-size="12" font-weight="bold" fill="#d62728">5V</text>
+<text x="1480" y="245" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">GND</text>
+<rect x="700" y="1130" width="260" height="130" rx="9" fill="#eef3ff" stroke="#3355aa" stroke-width="2"/>
+<text x="830.0" y="1152" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Android phone</text>
+<text x="830.0" y="1169" text-anchor="middle" font-size="12" fill="#555">Serial Terminal app (USB, 9600 baud)</text>
+<text x="710" y="1190" text-anchor="start" font-size="12" fill="#222">Mounted upright (portrait) on the robot,</text>
+<text x="710" y="1206" text-anchor="start" font-size="12" fill="#222">front camera facing forward. USB-C cable</text>
+<text x="710" y="1222" text-anchor="start" font-size="12" fill="#222">to the Arduino. Its gyro gives the heading.</text>
+<polyline points="830,1100 830,1130" fill="none" stroke="#333" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="830" cy="1100" r="4.5" fill="#333"/>
+<circle cx="830" cy="1130" r="4.5" fill="#333"/>
+<text x="60" y="1342" text-anchor="start" font-size="13" fill="#222">Red = 5V   Black = GND   Orange = battery +.   Left / right = as seen from behind the robot, looking the way it drives forward.</text>
+<text x="60" y="1318" text-anchor="start" font-size="1" fill="#222"></text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo2Yzc4NTVlNi01MDA2LTQ2OTMtYjFiNi1lODI1M2ZmMmI2MTQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaEYWgFNs+fGfTs5ygae9W50AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkZGIzNzI3Ny04OTQ0LTRhN2MtOTdjMS02M2I1YTBhNDJmMTdscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo8YCblqXvDNTH4CoqQxOHHQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggL4gu+dSG2UrVOlGFDJXAryv7eG/PYweOdrU9IrHuu/6kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaLir29sk6q8MEko1XpUjHRYAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYICBCfqL6MECCisbVh4P1oittZRVv5fhHLIIvi2NPjXijZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GVNpZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjZjNzg1NWU2LTUwMDYtNDY5My1iMWI2LWU4MjUzZmYyYjYxNC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjc4NzFiNGI5LTU4YjYtNDY3Zi1iODhiLThhMDA2MjI0NDVmY3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAviC751IbZStU6UYUMlcCvK/t4b89jB452tT0ise67/qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggStWjYA9WcbMbUxcdQMf1hmfAD22Vdl3w/RG8/+p71ceiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggIlYbytEmhkfHnRuT+1CMIN0b/sxDwx4o1ZzF6620tmh0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJNZyIBR6iDOPyUWE4j25AoTbyYXoK5/v2B9nPdPYW/MHD/ICXY9Y/s5El0fLbsTGiGejxf0TnQnheEgGia9cEY=</c2pa:manifest></metadata><g id="cap100n">
+<polyline points="225,1075 225,1200 296,1200" fill="none" stroke="#222" stroke-width="2.5"/>
+<polyline points="306,1200 380,1200" fill="none" stroke="#c05000" stroke-width="2.5"/>
+<line x1="296" y1="1188" x2="296" y2="1212" stroke="#222" stroke-width="3"/>
+<line x1="306" y1="1188" x2="306" y2="1212" stroke="#222" stroke-width="3"/>
+<circle cx="225" cy="1200" r="4" fill="#222"/><circle cx="380" cy="1200" r="4" fill="#c05000"/>
+<text x="301" y="1236" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">100 nF</text>
+<text x="301" y="1250" text-anchor="middle" font-size="11" fill="#555">(across the battery)</text>
+</g>
+</svg>
