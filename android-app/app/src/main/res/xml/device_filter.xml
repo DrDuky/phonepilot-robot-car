@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Arduino SA, vendor ID 0x2341 = 9025 (covers the UNO R4 Minima) -->
+    <usb-device vendor-id="9025" />
+</resources>
