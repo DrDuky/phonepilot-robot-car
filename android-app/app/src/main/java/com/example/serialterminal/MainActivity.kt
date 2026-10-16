@@ -435,4 +435,334 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     // ---------------------------------------------------------------- connection
 
     // Any error while connecting is shown in the status line and the log instead of crashing.
+    private fun connect() {
+        try {
+            connectInner()
+        } catch (e: Throwable) {
+            try { port?.close() } catch (_: Exception) {}
+            port = null
+            ioManager = null
+            setConnected(false)
+            setStatus("Connect error: ${e.javaClass.simpleName}: ${e.message}")
+            appendLog("Connect error:\n${Log.getStackTraceString(e)}\n")
+        }
+    }
+
+    private fun connectInner() {
+        if (port != null) return
+
+        val driver = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager).firstOrNull()
+        if (driver == null) {
+            setStatus("No USB serial device found. Plug the Arduino in with a USB-C OTG cable.")
+            return
+        }
+
+        val device = driver.device
+        if (!usbManager.hasPermission(device)) {
+            requestUsbPermission(device)
+            return
+        }
+
+        val connection = usbManager.openDevice(device)
+        if (connection == null) {
+            setStatus("Could not open the USB device")
+            return
+        }
+
+        val baud = baudInput.text.toString().toIntOrNull() ?: 9600
+        val serialPort = driver.ports[0]
+        try {
+            serialPort.open(connection)
+            // The R4's native USB port ignores baud, and some phones reject these
+            // control requests ("ControlTransfer failed"), so each one is optional.
+            try {
+                serialPort.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            } catch (e: Exception) { appendLog("[setParameters skipped: ${e.message}]\n") }
+            // Arduino native-USB boards usually only talk once the host asserts DTR
+            try { serialPort.setDTR(true) } catch (e: Exception) { appendLog("[DTR skipped: ${e.message}]\n") }
+            try { serialPort.setRTS(true) } catch (e: Exception) { appendLog("[RTS skipped: ${e.message}]\n") }
+        } catch (e: Exception) {
+            try { serialPort.close() } catch (_: Exception) {}
+            setStatus("Open failed: ${e.message}")
+            return
+        }
+
+        port = serialPort
+        ioManager = SerialInputOutputManager(serialPort, this).also { it.start() }
+
+        setConnected(true)
+        yawCW = 0.0
+        startMotion()
+        levelHandler.postDelayed({ sendLearned() }, 3000)   // (also sent when the board restarts)
+        levelHandler.postDelayed({ sendLimit() }, 3300)
+        levelHandler.postDelayed({ sendCommand("g 2", quiet = true) }, 3600)   // ask the board whether Auto-adjust is on
+        // Auto-level does NOT start by itself when you connect, unless the phone is tilted more than 90° (see below)
+        // The board restarts when the port opens, so give it a few seconds before correcting.
+        // ...but only when connected at 9600 baud.
+        if (baud == 9600) {
+            // Auto-level stays OFF on connect, unless the phone is tilted more than 90° from level
+            // (then it is levelled once, and switches itself off when level). Checked for up to 3 s,
+            // until the phone is still enough to give a steady tilt reading.
+            val tConnect = SystemClock.elapsedRealtime()
+            levelHandler.postDelayed(object : Runnable {
+                override fun run() {
+                    if (port == null || levelOn) return
+                    val p = recentPitch()
+                    if (p == null && SystemClock.elapsedRealtime() - tConnect < 3000) { levelHandler.postDelayed(this, 250); return }
+                    if (p != null && abs(p) > 90f) {
+                        targetPitch = 0f   // level to 0°, not an old target such as -90°
+                        setAutoLevel(true)
+                        levelWaitUntil = SystemClock.elapsedRealtime() + 1000
+                        levelAutoStarted = true   // switches itself off once the phone is within tolerance
+                    }
+                }
+            }, 1000)
+            seedYawWhenReady()
+        }
+        setStatus("Connected at $baud baud")
+    }
+
+    private fun disconnect() {
+        // Tell the robot to stop, then release the line cleanly (DTR/RTS low) before closing the port,
+        // so the board does not stay stuck on a half-open USB connection.
+        if (port != null && ioManager != null) {
+            try { ioManager?.writeAsync("0\n".toByteArray(Charsets.UTF_8)) } catch (_: Exception) {}
+            try { Thread.sleep(60) } catch (_: Exception) {}
+        }
+        ioManager?.let {
+            it.setListener(null)
+            it.stop()
+        }
+        ioManager = null
+        try { port?.setDTR(false) } catch (_: Exception) {}
+        try { port?.setRTS(false) } catch (_: Exception) {}
+        try { port?.close() } catch (_: Exception) {}
+        port = null
+        setConnected(false)
+    }
+
+    private fun requestUsbPermission(device: UsbDevice) {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val intent = Intent(ACTION_USB_PERMISSION).setPackage(packageName)
+        val pendingIntent = PendingIntent.getBroadcast(this, 0, intent, flags)
+        usbManager.requestPermission(device, pendingIntent)
+    }
+
+    // ---------------------------------------------------------------- serial I/O
+
+    override fun onNewData(data: ByteArray) {
+        lastRxAt = SystemClock.elapsedRealtime()
+        val text = String(data, Charsets.UTF_8)
+        if (text.contains("Final: turned") || text.contains("stopped by user") || text.contains("Time limit") || text.contains("A wheel stopped") || text.contains("Turn stopped")) turnEndedAt = lastRxAt
+        scanBoardLines(text)
+        if (text.contains("Calibration done") || text.contains("Calibration cancelled") ||
+            text.contains("stopped by user") || text.contains("calibration stopped", ignoreCase = true)
+        ) motionBusy = false
+        if (text.contains("Facing the wall squarely = 0 deg")) levelHandler.postDelayed({ saveWallHeading() }, 1200)   // after the robot has settled
+        runOnUiThread { val shown = displayText(text); if (shown.isNotEmpty()) appendLog(shown) }
+    }
+
+    override fun onRunError(e: Exception) {
+        runOnUiThread {
+            disconnect()
+            setStatus("Connection lost: ${e.message}")
+        }
+    }
+
+    private fun sendText() {
+        val text = sendInput.text.toString()
+        if (text.isEmpty()) { hideKeyboard(); return }
+        if (sendCommand(text)) sendInput.text.clear()
+        hideKeyboard()
+    }
+
+    // The keyboard closes every time Send is pressed
+    private fun hideKeyboard() {
+        try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(sendInput.windowToken, 0)
+        } catch (_: Exception) {}
+        sendInput.clearFocus()
+    }
+
+    // ---- Learned braking values: the board reports "[learned <turn deg> <left cm> <right cm>]",
+    // the app keeps them, and sends them back ("y ...") every time it connects.
+    private val rxLine = StringBuilder()
+    private val learnedRegex = Regex("""\[learned (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)]""")
+
+    private fun scanBoardLines(text: String) {
+        for (ch in text) {
+            if (ch == '\n') {
+                val line = rxLine.toString().trim()
+                rxLine.setLength(0)
+                learnedRegex.find(line)?.let { m ->
+                    getSharedPreferences("prefs", MODE_PRIVATE).edit()
+                        .putString("learned", "${m.groupValues[1]} ${m.groupValues[2]} ${m.groupValues[3]}")
+                        .apply()
+                }
+                // The board just (re)started: give it the saved values again
+                if (line.contains("Distance drive ready")) runOnUiThread { sendLearned(); levelHandler.postDelayed({ sendLimit() }, 300); levelHandler.postDelayed({ sendCommand("g 2", quiet = true) }, 600) }
+                if (line.startsWith("Auto-adjust ON") || line.startsWith("Auto-adjust OFF")) runOnUiThread { adjustOn = line.startsWith("Auto-adjust ON"); adjustButton?.text = adjustText() }
+            } else if (ch != '\r' && rxLine.length < 200) {
+                rxLine.append(ch)
+            }
+        }
+    }
+
+    private fun sendLearned() {
+        val saved = getSharedPreferences("prefs", MODE_PRIVATE).getString("learned", null) ?: return
+        if (port != null) sendCommand("y $saved")
+    }
+
+    // Sends one command plus a newline. Returns true if it was sent.
+    private fun sendCommand(text: String, quiet: Boolean = false): Boolean {
+        // Angle tracking: the app keeps the phone's angle (0 = straight, up is +). "m 90" means 90 degrees MORE,
+        // "m a 45" means go TO 45, "m h" means straight. The phone's sensor drives the stepper there (one-shot Auto-level),
+        // so the angle really is reached, and the tracked angle is the target, not the stepper's step count.
+        if (!quiet && port != null && motionRunning && !stepCalRunning) {
+            val t = text.trim()
+            val rel = Regex("^m\\s+(-?\\d+(\\.\\d+)?)$", RegexOption.IGNORE_CASE).find(t)
+            val abs0 = Regex("^m\\s+a\\s+(-?\\d+(\\.\\d+)?)$", RegexOption.IGNORE_CASE).find(t)
+            val newT: Float? = when {
+                rel != null -> (if (levelOn) targetPitch else trackedAngle) + rel.groupValues[1].toFloat()
+                abs0 != null -> abs0.groupValues[1].toFloat()
+                t.equals("m h", ignoreCase = true) -> 0f
+                else -> null
+            }
+            if (newT != null) {
+                val from = if (levelOn) targetPitch else trackedAngle
+                val to = newT.coerceIn(-90f, 90f)
+                trackedAngle = to
+                targetPitch = to
+                attempts = 0; gaveUp = false; noEffect = 0; pendingActive = false
+                levelWaitUntil = 0L
+                // After the move the phone's sensor adjusts the angle itself: one-shot Auto-level that switches itself off
+                if (!levelOn) {
+                    setAutoLevel(true)
+                    if (levelOn) levelAutoStarted = true
+                }
+                // The motor turns by steps in one go (the gain says how far the stepper must turn). Then Auto-level (switched on for this move if it was off) adjusts the small rest with the sensor.
+                if (abs(to - from) > 0.01f) {
+                    // only 90% of the way by steps: if the gain is a bit off, the phone stops short and the sensor finishes from below (no overshoot)
+                    val d = 0.9f * (to - from) / (if (gainLearned) tiltGain else 1f)
+                    sendCommand(String.format(Locale.US, "m %.2f", d), quiet = true)
+                    val rpm = speedSeek.progress + 1
+                    levelWaitUntil = SystemClock.elapsedRealtime() + 300 + (abs(d) / (6f * rpm) * 1000f).toLong() + 700
+                }
+                if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+                appendLog("> $text\n[angle ${"%+.1f".format(Locale.US, from)}° → ${"%+.1f".format(Locale.US, to)}°]\n")
+                return true
+            }
+        }
+        // Compass commands (the board does not know them): n = face magnetic north, nh = show heading, nc = calibrate, nf = flip side
+        if (!quiet) {
+            val cc = text.trim().lowercase()
+            val nDeg = Regex("^n\\s+(-?\\d+(\\.\\d+)?)$").find(cc)
+            if (cc == "n" || cc == "nh" || cc == "nc" || cc == "nf" || nDeg != null) {
+                if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+                appendLog("> $text\n")
+                if (nDeg != null) { faceNorth(norm180(nDeg.groupValues[1].toFloat())); return true }
+                when (cc) {
+                    "n" -> faceNorth()
+                    "nh" -> showHeading()
+                    "nc" -> calibrateCompass()
+                    else -> {
+                        compassOffset = if (compassOffset < 0f) 90f else -90f
+                        getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("compassOffset", compassOffset).apply()
+                        calLog("Compass side flipped (offset ${compassOffset.toInt()}°). Try n again")
+                    }
+                }
+                return true
+            }
+        }
+        // "c" first calibrates the stepper (phone tilt per stepper degree), then runs the wheel calibration
+        if (!quiet && !stepCalSkip && text.trim().equals("c", ignoreCase = true)) {
+            startStepperCalibration()
+            return true
+        }
+
+        // "cs" = stepper calibration only, "cw" = wheel calibration only (the board only knows "c")
+        if (!quiet && !stepCalSkip && text.trim().equals("cs", ignoreCase = true)) {
+            startStepperCalibration(withWheels = false)
+            return true
+        }
+        if (!quiet && !stepCalSkip && text.trim().equals("cw", ignoreCase = true)) {
+            runWheelCalibration()
+            return true
+        }
+        val io = ioManager
+        if (port == null || io == null) {
+            Toast.makeText(this, t("Not connected"), Toast.LENGTH_SHORT).show()
+            return false
+        }
+
+        try {
+            // "m a 90" means the PHONE looks 90 degrees up: the stepper turns 90 / gain degrees
+            var outText = text
+            if (!levelOn && gainLearned) {
+                Regex("^m\\s+a\\s+(-?\\d+(\\.\\d+)?)$").find(text.trim())?.let {
+                    outText = String.format(Locale.US, "m a %.1f", it.groupValues[1].toFloat() / tiltGain)
+                }
+                // a plain "m 90" also means the phone tilts 90 degrees: the stepper turns 90 / |gain| (direction unchanged)
+                if (!quiet) Regex("^m\\s+(-?\\d+(\\.\\d+)?)$").find(text.trim())?.let {
+                    outText = String.format(Locale.US, "m %.1f", it.groupValues[1].toFloat() / abs(tiltGain))
+                }
+            }
+            io.writeAsync((outText + "\n").toByteArray(Charsets.UTF_8))
+        } catch (e: Exception) {
+            setStatus("Send failed: ${e.message}")
+            return false
+        }
+
+        if (text.trim().equals("k", ignoreCase = true)) {
+            getSharedPreferences("prefs", MODE_PRIVATE).edit().remove("learned").apply()
+        }
+
+        // A drive/turn/align/calibrate is running: auto-level must not interrupt it
+        if (text.trim().firstOrNull()?.lowercaseChar()?.let { it in "fblacet12q" } == true) {
+            motionBusy = true
+            // Calibration has long silent pauses (countdown, waiting for the gyro), so wait for
+            // its "done"/"cancelled" message instead of a short silence.
+            busyQuietMs = if (text.trim().startsWith("c", ignoreCase = true)) 20000L else 1200L
+            lastRxAt = SystemClock.elapsedRealtime()
+        }
+
+        if (!quiet) {   // Auto-level's own small corrections are not echoed (they would flood the log)
+            if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+            appendLog("> $text\n")
+        }
+        return true
+    }
+
+    // ---------------------------------------------------------------- UI helpers
+
+    // A quick button whose command has a value in braces, e.g. "l {90}", asks for the value first (the number in braces is the suggestion)
+    private fun askValueAndSend(label: String, template: String) {
+        val m = Regex("\\{(-?[0-9.]*)\\}").find(template) ?: run { sendCommand(template); return }
+        val input = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText(m.groupValues[1])
+            setSelection(text.length)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(t(label))
+            .setMessage(template.replace(m.value, "…"))
+            .setView(input)
+            .setPositiveButton(t("Send")) { _, _ ->
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty() && v != "-" && v != ".") sendCommand(template.replace(m.value, v))
+            }
+            .setNegativeButton(t("Cancel"), null)
+            .create()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+    }
+
+    // Auto-adjust (the board's heading correction after each move): the board says "Auto-adjust ON/OFF" when it changes
+    // and answers "g 2" with its state, so the button always shows what the board really does
+    private var adjustOn: Boolean? = null
+    private var adjustButton: Button? = null
+
+    private fun adjustText() = t(when (adjustOn) { true -> "Auto-adjust: on"; false -> "Auto-adjust: off"; null -> "Auto-adjust: ?" })
+
 }

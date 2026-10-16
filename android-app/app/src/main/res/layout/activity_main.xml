@@ -246,7 +246,7 @@
             android:paddingEnd="4dp"
             android:textAllCaps="false"
             android:textSize="13sp"
-            android:text="Scroll: off" />
+            android:text="Scroll: on" />
 
         <Button
             android:id="@+id/voiceButton"
@@ -274,7 +274,7 @@
             android:paddingEnd="4dp"
             android:textAllCaps="false"
             android:textSize="13sp"
-            android:text="Commands" />
+            android:text="Command history" />
 
         <Button
             android:id="@+id/clearButton"
