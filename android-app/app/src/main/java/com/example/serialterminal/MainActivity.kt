@@ -765,4 +765,137 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
 
     private fun adjustText() = t(when (adjustOn) { true -> "Auto-adjust: on"; false -> "Auto-adjust: off"; null -> "Auto-adjust: ?" })
 
+    private fun buildQuickButtons() {
+        val panel = findViewById<LinearLayout>(R.id.quickPanel)
+        val columns = QUICK_ROWS.maxOf { it.size }          // every row has the same number of equal columns
+        val buttonHeight = (52 * resources.displayMetrics.density).toInt()
+        for (row in QUICK_ROWS) {
+            // not baseline aligned: buttons with two lines of text would otherwise sit higher or lower than their neighbours
+            val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            for ((label, command) in row) {
+                val button = Button(this).apply {
+                    text = t(label)
+                    isAllCaps = false
+                    textSize = 13f
+                    maxLines = 2
+                    gravity = android.view.Gravity.CENTER
+                    if (command == "g") {   // Auto-adjust works like Auto-level: it shows on/off and a tap switches it
+                        adjustButton = this
+                        text = adjustText()
+                        setOnClickListener { sendCommand(if (adjustOn == true) "g 0" else "g 1") }
+                    } else setOnClickListener { if (command.contains("{")) askValueAndSend(label, command) else sendCommand(command) }
+                }
+                quickButtons.add(button)
+                rowLayout.addView(button, LinearLayout.LayoutParams(0, buttonHeight, 1f))
+            }
+            repeat(columns - row.size) {   // a short row: empty cells keep the buttons the same size and in the same columns
+                rowLayout.addView(android.view.View(this), LinearLayout.LayoutParams(0, buttonHeight, 1f))
+            }
+            panel.addView(
+                rowLayout,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------- auto-level
+    // Phone upright (portrait), front camera facing forward. Gravity gives the real tilt:
+    // pitch = atan2(z, y), 0 = looking straight ahead, positive = looking up.
+    // The app measures, sends the stepper a small correction ("m <deg>"), waits for it to
+    // finish, measures again, and repeats until it is within LEVEL_TOL_DEG of the target.
+    private class TiltSample(val t: Long, val pitch: Float, val mag: Float)
+
+    private val LEVEL_TOL_DEG = 1.0f
+    // Finish 0 to +0.5° above the target; at a 90° target the phone cannot go above 90°, so 0 to -0.5° is accepted instead
+    private fun levelAtTop() = targetPitch >= 89.5f
+    private fun levelLow() = if (levelAtTop()) -LEVEL_TOL_DEG else 0f
+    private fun levelHigh() = if (levelAtTop()) 0f else LEVEL_TOL_DEG
+    private fun levelMid() = (levelLow() + levelHigh()) / 2f
+    private var levelOn = false
+    private var targetPitch = 0f
+    private var tiltGain = 1f          // phone degrees per stepper degree (sign included), learned
+    private var gainLearned = false
+    private var levelWaitUntil = 0L
+    private var pendingActive = false
+    private var pendingCmd = 0f
+    private var pendingBefore = 0f
+    private var boost = 1f             // grows when small corrections do nothing (gear backlash)
+    private var attempts = 0
+    private var gaveUp = false
+    private var noEffect = 0           // corrections in a row that did not tilt the phone at all
+    private var needSync = false       // when Auto-level starts: set the board's position counter from the phone's real tilt
+    private val tiltSamples = ArrayDeque<TiltSample>()
+    private val sensorManager by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager }
+    private val levelHandler = Handler(Looper.getMainLooper())
+    @Volatile private var motionBusy = false
+    @Volatile private var lastRxAt = 0L
+    @Volatile private var busyQuietMs = 1200L   // how long the board must be silent before auto-level may act
+
+    // ---- Phone gyro: the robot's turning angle, streamed to the board as "H<deg>" lines.
+    // The gyro measures rotation about the phone's own axes; the robot turns about the
+    // vertical, which is the direction of gravity (the "up" vector), so rotation is projected on it.
+    // Clockwise (a right turn) is positive. Drift is removed by learning the gyro's offset
+    // whenever the phone is still.
+    private var upX = 0f
+    private var upY = 0f
+    private var upZ = 0f
+    private var upInit = false
+    private var yawCW = 0.0
+    private var biasDps = 0.0
+    private var biasN = 0
+    private var stillSamples = 0
+    private var gyroLastNs = 0L
+    private var motionRunning = false
+    private var streamCount = 0
+
+    private val gyroListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            if (!upInit) return
+            val ns = e.timestamp
+            if (gyroLastNs == 0L) { gyroLastNs = ns; return }
+            val dt = (ns - gyroLastNs) * 1e-9
+            gyroLastNs = ns
+            if (dt <= 0.0 || dt > 0.1) return
+            val n = sqrt(upX * upX + upY * upY + upZ * upZ)
+            if (n < 1f) return
+            val rateUp = Math.toDegrees(
+                ((e.values[0] * upX + e.values[1] * upY + e.values[2] * upZ) / n).toDouble()
+            )
+            // Standing still: learn the offset (a running average first, then a slow one)
+            if (abs(rateUp) < 2.0) stillSamples++ else stillSamples = 0
+            if (stillSamples > 50) {
+                val alpha = maxOf(1.0 / (biasN + 1), 0.002)
+                biasDps += alpha * (rateUp - biasDps)
+                if (biasN < 100000) biasN++
+            }
+            yawCW += -(rateUp - biasDps) * dt
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    // Every 10 ms: send the current turning angle to the board
+    private val streamTick = object : Runnable {
+        override fun run() {
+            if (!motionRunning) return
+            val io = ioManager
+            if (io != null && port != null && biasN >= 20) {
+                try { io.writeAsync(String.format(Locale.US, "H%.2f\n", yawCW).toByteArray()) }
+                catch (_: Exception) {}
+            }
+            if (!levelOn && ++streamCount % 10 == 0) {   // every 0.2 s: the phone's tilt (up is +) and the turn angle
+                val nowT = SystemClock.elapsedRealtime()
+                val recent = tiltSamples.filter { nowT - it.t <= 300 }
+                val tilt = if (recent.size >= 3) String.format(Locale.US, "Phone angle %+.1f°", recent.map { it.pitch }.average()) else "Phone angle …"
+                tiltText.text = t(if (biasN >= 20) String.format(Locale.US, "%s   yaw %+.1f°", tilt, yawCW)
+                                else "$tilt   (gyro: keep the phone still…)")
+            }
+            levelHandler.postDelayed(this, 10)
+        }
+    }
+
+    // Both phone sensors run while connected (and the app is in front)
 }
