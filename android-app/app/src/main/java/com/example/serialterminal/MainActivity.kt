@@ -898,4 +898,251 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     }
 
     // Both phone sensors run while connected (and the app is in front)
+    private fun startMotion() {
+        if (motionRunning) return
+        val acc = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        if (acc == null || gyro == null) {
+            setStatus("This phone has no gyroscope or accelerometer: turns will use the wheels only")
+            return
+        }
+        upInit = false
+        gyroLastNs = 0L
+        stillSamples = 0
+        tiltSamples.clear()
+        sensorManager.registerListener(tiltListener, acc, SensorManager.SENSOR_DELAY_GAME)
+        sensorManager.registerListener(gyroListener, gyro, 5000)   // 200 Hz
+        magSamples.clear()
+        sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)?.let { sensorManager.registerListener(magListener, it, SensorManager.SENSOR_DELAY_GAME) }
+        motionRunning = true
+        levelHandler.post(streamTick)
+    }
+
+    private fun stopMotion() {
+        motionRunning = false
+        levelHandler.removeCallbacks(streamTick)
+        try { sensorManager.unregisterListener(tiltListener) } catch (_: Exception) {}
+        try { sensorManager.unregisterListener(gyroListener) } catch (_: Exception) {}
+        try { sensorManager.unregisterListener(magListener) } catch (_: Exception) {}
+    }
+
+    private val tiltListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            val gx = e.values[0]; val gy = e.values[1]; val gz = e.values[2]
+            val mag = sqrt(gx * gx + gy * gy + gz * gz)
+            val pitch = Math.toDegrees(atan2(gz.toDouble(), gy.toDouble())).toFloat()
+            if (!upInit) { upX = gx; upY = gy; upZ = gz; upInit = true }
+            else { upX += 0.1f * (gx - upX); upY += 0.1f * (gy - upY); upZ += 0.1f * (gz - upZ) }
+            tiltSamples.addLast(TiltSample(SystemClock.elapsedRealtime(), pitch, mag))
+            while (tiltSamples.size > 60) tiltSamples.removeFirst()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private val levelTick = object : Runnable {
+        override fun run() {
+            if (!levelOn) return
+            try { levelStep() } catch (e: Exception) { setStatus("Auto-level error: ${e.message}") }
+            levelHandler.postDelayed(this, 100)
+        }
+    }
+
+    private var trackedAngle = 0f   // the phone's angle as the app tracks it (0 = straight, up is +)
+    private var levelAutoStarted = false   // true when Auto-level was started by connecting (not by tapping)
+
+    private fun setAutoLevel(on: Boolean) {
+        levelAutoStarted = false   // a manual toggle (or a plain switch-off) cancels the "stop when level" behaviour
+        if (on) {
+            if (port == null) {
+                Toast.makeText(this, t("Not connected"), Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (!motionRunning) startMotion()
+            if (!motionRunning) return
+            levelOn = true
+            attempts = 0; gaveUp = false; pendingActive = false; levelWaitUntil = 0L
+            boost = 1f; noEffect = 0; needSync = true
+            if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+            appendLog("[${t("auto-level on")}]\n")
+            resumeLevel()
+        } else {
+            levelOn = false
+            pauseLevel()
+            tiltText.text = t("Tilt: off")
+        }
+        levelButton.text = t(if (levelOn) "Auto-level: on" else "Auto-level: off")
+    }
+
+    // ---- Stepper calibration, the first part of the "c" command. The phone's gravity sensor measures how many
+    // degrees the phone really tilts per stepper degree (the gain). Then the usual wheel calibration runs.
+    private var stepCalRunning = false
+    private var stepCalSkip = false
+    private var stepCalWheels = true   // false for "cs": stepper only
+
+    private fun finishStepperCal() {
+        if (stepCalWheels) {
+            stepCalRunning = false
+            calibrateCompass { runWheelCalibration() }   // the compass is calibrated between the stepper and the wheels
+        } else stepCalRunning = false
+    }
+
+    private fun recentPitch(): Float? {
+        val now = SystemClock.elapsedRealtime()
+        val s = tiltSamples.filter { now - it.t <= 400 }
+        if (s.size < 4) return null
+        if (abs(s.map { it.mag }.average().toFloat() - 9.81f) > 1.0f) return null   // being carried or shaken
+        return s.map { it.pitch }.average().toFloat()
+    }
+
+    private fun calLog(msg: String) {
+        if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+        appendLog("[${t(msg)}]\n")
+        setStatus(msg)
+    }
+
+    private fun runWheelCalibration() {
+        stepCalRunning = false
+        stepCalSkip = true
+        try { sendCommand("c") } finally { stepCalSkip = false }
+    }
+
+    // Look straight (0°) with Auto-level, which switches itself off once the phone is level (at most 20 s), then call then()
+    private fun levelStraight(then: () -> Unit) {
+        targetPitch = 0f
+        setAutoLevel(true)
+        if (!levelOn) { then(); return }
+        levelAutoStarted = true
+        val t0 = SystemClock.elapsedRealtime()
+        levelHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (!levelOn || SystemClock.elapsedRealtime() - t0 > 20000) {
+                    if (levelOn) setAutoLevel(false)
+                    trackedAngle = 0f
+                    then()
+                } else levelHandler.postDelayed(this, 200)
+            }
+        }, 300)
+    }
+
+    private fun startStepperCalibration(withWheels: Boolean = true) {
+        if (stepCalRunning) return
+        stepCalWheels = withWheels
+        if (port == null || !motionRunning) {
+            if (withWheels) runWheelCalibration() else setStatus("Not connected")
+            return
+        }
+        stepCalRunning = true
+        if (levelOn) setAutoLevel(false)
+        calLog("Stepper calibration: keep the phone still")
+        val rpm = speedSeek.progress + 1
+        fun waitMs(deg: Float) = 900L + (abs(deg) / (6f * rpm) * 1000f).toLong()
+        fun fail(why: String) {
+            calLog("Stepper calibration failed: $why." + if (stepCalWheels) " Going on with the wheels." else "")
+            finishStepperCal()
+        }
+        val h = levelHandler
+        fun measure() { h.postDelayed({
+            val p0 = recentPitch()
+            if (p0 == null) { fail("the phone sensor is not steady"); return@postDelayed }
+            sendCommand("m 30", quiet = true)
+            h.postDelayed({
+                val p1 = recentPitch()
+                if (p1 == null) { fail("the phone sensor is not steady"); return@postDelayed }
+                sendCommand("m -60", quiet = true)
+                h.postDelayed({
+                    val p2 = recentPitch()
+                    sendCommand("m 30", quiet = true)   // back to where it started
+                    if (p2 == null) { fail("the phone sensor is not steady"); return@postDelayed }
+                    h.postDelayed({
+                        val k1 = (p1 - p0) / 30f
+                        val k2 = (p2 - p1) / -60f
+                        val k = if (abs(p2 - p1) > 3f) k2 else k1   // the longer move is the more accurate one
+                        if (abs(k) !in 0.1f..10f || (abs(p1 - p0) < 1f && abs(p2 - p1) < 1f)) {
+                            fail("the phone did not tilt. Check the stepper's wiring and power")
+                            return@postDelayed
+                        }
+                        tiltGain = k
+                        gainLearned = true
+                        getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("tiltGain", tiltGain).apply()
+                        sendLimit()
+                        calLog(String.format(Locale.US, "Stepper calibrated: the phone tilts %.2f° per stepper degree (90° of tilt = %.1f° of stepper)", k, 90f / abs(k)))
+                        // Test at 90° too: turn the stepper as far as 90° of phone tilt needs, read the real angle, then go back
+                        val d = (90f / k).coerceIn(-110f, 110f)
+                        calLog(String.format(Locale.US, "Testing 90°: stepper %+.1f°", d))
+                        sendCommand(String.format(Locale.US, "m %.1f", d), quiet = true)
+                        h.postDelayed({
+                            val p3 = recentPitch()
+                            sendCommand(String.format(Locale.US, "m %.1f", -d), quiet = true)   // back to straight
+                            if (p3 == null) {
+                                calLog("90° test: the phone sensor was not steady")
+                            } else {
+                                val reached = p3 - p0
+                                val k90 = reached / d
+                                if (abs(reached) > 5f && abs(k90) in 0.1f..10f) {
+                                    tiltGain = k90      // the gain over the whole range, backlash included
+                                    getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("tiltGain", tiltGain).apply()
+                                    sendLimit()
+                                    calLog(String.format(Locale.US, "90° test: the phone reached %+.1f° (aimed at +90°). Gain over the full range: %.2f", reached, k90))
+                                } else {
+                                    calLog(String.format(Locale.US, "90° test: the phone only moved %+.1f°. Check the stepper", reached))
+                                }
+                            }
+                            // after the 90° test: level back to 0° with the sensor (counting steps alone does not return exactly)
+                            h.postDelayed({
+                                calLog("Back to straight")
+                                levelStraight { finishStepperCal() }
+                            }, waitMs(abs(d)) + 300)
+                        }, waitMs(abs(d)))
+                    }, waitMs(30f) + 300)
+                }, waitMs(60f))
+            }, waitMs(30f))
+        }, 600) }
+
+        // First look straight (0°) with Auto-level, which switches itself off once the phone is level
+        targetPitch = 0f
+        calLog("Stepper calibration: looking straight first")
+        setAutoLevel(true)
+        if (!levelOn) { measure(); return }
+        levelAutoStarted = true
+        val t0 = SystemClock.elapsedRealtime()
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                if (!levelOn || SystemClock.elapsedRealtime() - t0 > 20000) {
+                    if (levelOn) setAutoLevel(false)
+                    measure()
+                } else h.postDelayed(this, 200)
+            }
+        }, 300)
+    }
+
+    // ---- Compass: the phone's magnetometer gives magnetic north. "n" turns the robot to face it.
+    // The phone tilts about its own X axis, so X stays horizontal at any tilt: its compass direction is
+    // measured (tilt-compensated with gravity) and the robot's front is 90° from it (compassOffset).
+    private class MagSample(val t: Long, val x: Float, val y: Float, val z: Float)
+    private val magSamples = ArrayDeque<MagSample>()
+    private var magBX = 0f              // the robot's own magnetic offset (motors, battery), found by "nc"; valid with the phone looking straight
+    private var magBZ = 0f
+    private var wallHeading = Float.NaN   // the compass heading of the wall direction found by q/c (NaN = none saved): yaw 0 means this direction
+    private var compassSign = 1f      // +1: the heading grows when the robot turns right; -1: it grows the other way (found by nc)
+    private var compassOffset = -90f    // robot front = phone X heading + this (-90: the phone's right side is the robot's right)
+    @Volatile private var turnEndedAt = 0L
+    private var compassBusy = false
+    private var magCollect = false
+    private var magMin = FloatArray(2)
+    private var magMax = FloatArray(2)
+
+    private val magListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            magSamples.addLast(MagSample(SystemClock.elapsedRealtime(), e.values[0], e.values[1], e.values[2]))
+            while (magSamples.size > 100) magSamples.removeFirst()
+            if (magCollect) {
+                magMin[0] = min(magMin[0], e.values[0]); magMax[0] = maxOf(magMax[0], e.values[0])
+                magMin[1] = min(magMin[1], e.values[2]); magMax[1] = maxOf(magMax[1], e.values[2])
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
 }
