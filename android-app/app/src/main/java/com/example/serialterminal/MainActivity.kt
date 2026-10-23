@@ -1453,4 +1453,255 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     // ---------------------------------------------------------------- voice
 
     // Tap to switch always-on voice on, tap again to switch it off.
+    private fun startVoice() {
+        if (voiceWanted) {
+            voiceWanted = false
+            stopListening()
+            updateVoiceButton()
+            setStatus("Voice off")
+            return
+        }
+        if (port == null) {
+            Toast.makeText(this, t("Not connected"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (downloading) {
+            Toast.makeText(this, t("Voice model is still downloading"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        when {
+            voskModel != null -> beginListening()
+            isModelInstalled() -> loadModelThenListen()
+            else -> AlertDialog.Builder(this)
+                .setTitle("Offline voice model")
+                .setMessage(
+                    "Voice commands run on this phone without any Google service. " +
+                        "The speech model (about 40 MB) has to be downloaded once. Download it now?"
+                )
+                .setPositiveButton("Download") { _, _ -> downloadModel() }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+    }
+
+    private fun isModelInstalled(): Boolean =
+        File(filesDir, "$modelDir/am/final.mdl").exists()
+
+    // Downloads the model zip and unpacks it into the app's private storage.
+    private fun downloadModel() {
+        downloading = true
+        setStatus("Downloading voice model…")
+        val dirName = modelDir
+        val urlText = modelUrl
+        Thread {
+            val temp = File(filesDir, "$dirName.tmp")
+            try {
+                temp.deleteRecursively()
+                temp.mkdirs()
+                val tempRoot = temp.canonicalPath + File.separator
+
+                val connection = URL(urlText).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
+
+                var written = 0L
+                var lastShown = 0L
+                val buffer = ByteArray(64 * 1024)
+
+                ZipInputStream(BufferedInputStream(connection.inputStream)).use { zip ->
+                    var entry = zip.nextEntry
+                    while (entry != null) {
+                        // Drop the zip's top-level folder name
+                        val relative = entry.name.substringAfter('/', "")
+                        if (relative.isNotEmpty()) {
+                            val target = File(temp, relative)
+                            if (!target.canonicalPath.startsWith(tempRoot)) {
+                                throw IOException("Unsafe path in model zip")
+                            }
+                            if (entry.isDirectory) {
+                                target.mkdirs()
+                            } else {
+                                target.parentFile?.mkdirs()
+                                FileOutputStream(target).use { out ->
+                                    while (true) {
+                                        val n = zip.read(buffer)
+                                        if (n < 0) break
+                                        out.write(buffer, 0, n)
+                                        written += n
+                                    }
+                                }
+                                if (written - lastShown > 2_000_000) {
+                                    lastShown = written
+                                    val mb = written / 1_000_000
+                                    runOnUiThread { setStatus("Downloading voice model… $mb MB") }
+                                }
+                            }
+                        }
+                        zip.closeEntry()
+                        entry = zip.nextEntry
+                    }
+                }
+
+                val finalDir = File(filesDir, dirName)
+                finalDir.deleteRecursively()
+                if (!temp.renameTo(finalDir)) throw IOException("Could not store the model")
+                if (!isModelInstalled()) throw IOException("Model files look incomplete")
+
+                runOnUiThread {
+                    downloading = false
+                    loadModelThenListen()
+                }
+            } catch (e: Exception) {
+                temp.deleteRecursively()
+                runOnUiThread {
+                    downloading = false
+                    setStatus("Model download failed: ${e.message}")
+                }
+            }
+        }.start()
+    }
+
+    private fun loadModelThenListen() {
+        setStatus("Loading voice model…")
+        val dirName = modelDir
+        Thread {
+            try {
+                val model = Model(File(filesDir, dirName).absolutePath)
+                runOnUiThread {
+                    voskModel = model
+                    beginListening()
+                }
+            } catch (e: Exception) {
+                // Remove a broken copy so the next tap offers the download again
+                File(filesDir, dirName).deleteRecursively()
+                runOnUiThread { setStatus("Voice model failed to load: ${e.message}") }
+            }
+        }.start()
+    }
+
+    private fun beginListening() {
+        val model = voskModel ?: return
+        if (listening) return
+        try {
+            // English is limited to the command words. Chinese runs free-form (the
+            // command words are matched afterwards) because the grammar must use the
+            // model's exact word segmentation.
+            val recognizer = if (isZh) Recognizer(model, 16000.0f)
+                             else Recognizer(model, 16000.0f, VOICE_GRAMMAR)
+            val service = SpeechService(recognizer, 16000.0f)
+            service.startListening(voiceListener)  // no timeout: keeps listening
+            activeRecognizer = recognizer
+            speechService = service
+            voiceWanted = true
+            setListening(true)
+            showListeningStatus()
+        } catch (e: Exception) {
+            voiceWanted = false
+            updateVoiceButton()
+            setStatus("Voice start failed: ${e.message}")
+        }
+    }
+
+    private fun showListeningStatus() {
+        setStatus("Voice on: say \"$catchphrase\" and a command")
+    }
+
+    private fun stopListening() {
+        val service = speechService ?: return
+        speechService = null
+        try { service.stop() } catch (_: Exception) {}
+        try { service.shutdown() } catch (_: Exception) {}
+        try { activeRecognizer?.close() } catch (_: Exception) {}
+        activeRecognizer = null
+        setListening(false)
+        if (port != null) setStatus("Connected")
+    }
+
+    private fun setListening(value: Boolean) {
+        listening = value
+        updateVoiceButton()
+    }
+
+    private fun updateVoiceButton() {
+        voiceButton.text = t(when {
+            !voiceWanted -> "Voice"
+            listening -> "Voice: on"
+            else -> "Voice: paused"
+        })
+    }
+
+    private val voiceListener = object : RecognitionListener {
+        override fun onPartialResult(hypothesis: String?) {
+            val text = JSONObject(hypothesis ?: "{}").optString("partial")
+            if (text.isNotBlank()) runOnUiThread { setStatus("Hearing: $text") }
+        }
+
+        override fun onResult(hypothesis: String?) {
+            val text = JSONObject(hypothesis ?: "{}").optString("text").trim()
+            if (text.isBlank()) return
+            runOnUiThread { handleVoiceResult(text) }
+        }
+
+        override fun onFinalResult(hypothesis: String?) {}
+
+        override fun onError(exception: Exception?) {
+            runOnUiThread {
+                voiceWanted = false
+                stopListening()
+                updateVoiceButton()
+                setStatus("Voice error: ${exception?.message}")
+            }
+        }
+
+        override fun onTimeout() {}
+    }
+
+    // Always-on mode: obey a phrase only if it contains the catchphrase.
+    // "Stop" is the exception and always works, because a stray stop is harmless.
+    private fun handleVoiceResult(text: String) {
+        val addressed: Boolean
+        val phrase: String
+        if (isZh) {
+            // Chinese output has no real spaces between words, so match on the joined text
+            val joined = text.replace(" ", "").replace("[unk]", "")
+            addressed = CATCHPHRASE_ZH in joined
+            phrase = joined.replace(CATCHPHRASE_ZH, "")
+        } else {
+            val words = text.lowercase().split(" ").filter { it.isNotEmpty() && it != "[unk]" }
+            addressed = CATCHPHRASE in words
+            phrase = words.filter { it != CATCHPHRASE }.joinToString(" ")
+        }
+        if (phrase.isBlank()) return
+
+        if (addressed || parseVoice(phrase) == "0") {
+            handleSpoken(listOf(phrase))
+            if (listening) showListeningStatus()
+        } else {
+            setStatus("Ignored (say \"$catchphrase\"): $phrase")
+        }
+    }
+
+    // Pause the microphone while the app is in the background, resume when it comes back.
+    override fun onStop() {
+        super.onStop()
+        pauseLevel()
+        stopMotion()
+        stopListening()
+        if (isFinishing) disconnect()   // the app is being closed: release the USB line now
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (port != null) startMotion()
+        resumeLevel()
+        if (voiceWanted && port != null && voskModel != null && !listening) beginListening()
+    }
+
+    // The recognizer returns several guesses, best first. Use the first one we understand.
 }
