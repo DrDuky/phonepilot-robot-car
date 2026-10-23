@@ -1145,4 +1145,312 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
+    private fun loadCompassPrefs() {
+        val p = getSharedPreferences("prefs", MODE_PRIVATE)
+        magBX = p.getFloat("magBX", 0f)
+        magBZ = p.getFloat("magBZ", 0f)
+        compassOffset = p.getFloat("compassOffset", -90f)
+        compassSign = p.getFloat("compassSign", 1f)
+        wallHeading = p.getFloat("wallHeading", Float.NaN)
+    }
+
+    // The turn angle (yaw) that goes with a compass heading: 0 = the saved wall direction, or magnetic north when none is saved
+    private fun yawFromHeading(h: Float): Double = norm180(h - (if (wallHeading.isNaN()) 0f else wallHeading)).toDouble()
+
+    // Called after the board has squared up to the wall (q, or the start of c): the compass heading of the robot now is the wall direction.
+    // It is only remembered, the robot is not turned back to it later.
+    private fun saveWallHeading() {
+        val pitch = recentPitch()
+        if (pitch == null || abs(pitch) > 3f) { calLog("Wall direction not saved: the phone is not looking straight. Look straight and run q again"); return }
+        val r = compassReading()
+        if (r == null) { calLog("Wall direction not saved: no steady compass reading"); return }
+        wallHeading = r[0]
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("wallHeading", wallHeading).apply()
+        calLog(String.format(Locale.US, "Wall direction saved: compass heading %.1f°. From now on 0° means this direction, also after reconnecting (the robot is not turned back to it)", wallHeading) + fieldNote(r[1]))
+    }
+
+    private fun norm180(a: Float): Float {
+        var x = ((a % 360f) + 360f) % 360f
+        if (x > 180f) x -= 360f
+        return x
+    }
+
+    // The robot's magnetic heading (0 = north, clockwise +) and the field strength in µT, from the last second of readings
+    private fun compassReading(): FloatArray? {
+        val now = SystemClock.elapsedRealtime()
+        val s = magSamples.filter { now - it.t <= 1000 }
+        if (s.size < 10 || !upInit) return null
+        val mx = s.map { it.x }.average().toFloat() - magBX
+        val my = s.map { it.y }.average().toFloat()
+        val mz = s.map { it.z }.average().toFloat() - magBZ
+        val r = FloatArray(9)
+        if (!SensorManager.getRotationMatrix(r, null, floatArrayOf(upX, upY, upZ), floatArrayOf(mx, my, mz))) return null
+        var h = compassSign * (Math.toDegrees(atan2(r[0].toDouble(), r[3].toDouble())).toFloat() + compassOffset)
+        h = ((h % 360f) + 360f) % 360f
+        return floatArrayOf(h, sqrt(mx * mx + my * my + mz * mz))
+    }
+
+    private fun fieldNote(b: Float) = if (b < 20f || b > 80f) "  (field ${"%.0f".format(Locale.US, b)} µT is not normal: the compass is disturbed)" else ""
+
+    // Sends a turn and waits for the board's "Final: turned..." (or a stop message), then 1.5 s for the robot and the compass to settle
+    private fun turnAndWait(cmd: String, then: () -> Unit) {
+        turnEndedAt = 0L
+        sendCommand(cmd, quiet = true)
+        val t0 = SystemClock.elapsedRealtime()
+        levelHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (turnEndedAt > 0L || SystemClock.elapsedRealtime() - t0 > 25000) {
+                    magSamples.clear()
+                    levelHandler.postDelayed({ then() }, 1500)
+                } else levelHandler.postDelayed(this, 200)
+            }
+        }, 300)
+    }
+
+    private fun compassReady(): Boolean {
+        if (port == null || !motionRunning) { setStatus("Not connected"); return false }
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) == null) { setStatus("This phone has no compass sensor"); return false }
+        if (compassBusy || stepCalRunning) return false
+        return true
+    }
+
+    // 0° should always mean magnetic north, also after a restart: the gyro angle is set to the compass heading
+    // (only while the robot is standing still, so a turn in progress is never disturbed)
+    private fun seedYawFromCompass() {
+        if (compassBusy || levelOn) return
+        val r = compassReading() ?: return
+        yawCW = yawFromHeading(r[0])
+        calLog(String.format(Locale.US, "Heading set from the compass: %.1f° (0 = %s)", r[0], if (wallHeading.isNaN()) "magnetic north" else "the saved wall direction") + fieldNote(r[1]))
+    }
+
+    // After connecting: wait until Auto-level has finished and the robot is still, then take 0° from the compass
+    private fun seedYawWhenReady() {
+        val t0 = SystemClock.elapsedRealtime()
+        levelHandler.postDelayed(object : Runnable {
+            override fun run() {
+                val now = SystemClock.elapsedRealtime()
+                if (port == null || now - t0 > 40000) return
+                if (levelOn || compassBusy || !motionRunning || compassReading() == null) { levelHandler.postDelayed(this, 500); return }
+                seedYawFromCompass()
+            }
+        }, 6000)
+    }
+
+    private fun showHeading() {
+        val r = compassReading()
+        if (r == null) calLog("Compass: no reading yet. Keep the robot still for a second")
+        else calLog(String.format(Locale.US, "Compass: heading %.1f° (0 = magnetic north, clockwise +), field %.0f µT", r[0], r[1]) + fieldNote(r[1]))
+    }
+
+    private var faceTarget = 0f   // the compass heading "n" turns to (0 = north)
+
+    private fun faceNorth(target: Float = 0f) {
+        if (!compassReady()) return
+        compassBusy = true
+        faceTarget = target
+        calLog(if (target == 0f) "Face north: looking straight first" else "Face heading ${target.toInt()}°: looking straight first")
+        levelStraight { levelHandler.postDelayed({ northPass(1) }, 1500) }
+    }
+
+    private fun northPass(pass: Int) {
+        val r = compassReading()
+        if (r == null) { calLog("Compass: no steady reading. Keep the robot still and try again"); compassBusy = false; return }
+        val d = norm180(faceTarget - r[0])
+        if (abs(d) < 3f) {
+            yawCW = yawFromHeading(r[0])   // the turn angle now follows the compass: 0 is the saved wall direction (or north)
+            calLog(String.format(Locale.US, "Facing heading %.1f° (0 = magnetic north)", r[0]) + fieldNote(r[1]))
+            compassBusy = false
+            return
+        }
+        if (pass > 3) {
+            calLog(String.format(Locale.US, "Stopped: still %.1f° off after 3 turns. The compass may be disturbed (motors, magnets). Try nc", d))
+            compassBusy = false
+            return
+        }
+        calLog(String.format(Locale.US, "Heading %.0f°: turning %s %.0f°", r[0], if (d > 0) "right" else "left", abs(d)) + fieldNote(r[1]))
+        turnAndWait(String.format(Locale.US, "%s %.1f", if (d > 0) "r" else "l", abs(d))) { northPass(pass + 1) }
+    }
+
+    // The robot turns once around (four quarter turns) and the field's centre is its own magnetic offset.
+    // The first quarter turn also shows which way the heading counts when the board turns "right".
+    private fun calibrateCompass(then: () -> Unit = {}) {
+        if (!compassReady()) { then(); return }
+        compassBusy = true
+        fun done() { compassBusy = false; then() }
+        calLog("Compass calibration: looking straight, then one full turn on the spot")
+        levelStraight {
+            levelHandler.postDelayed({
+                magMin = floatArrayOf(1e9f, 1e9f)
+                magMax = floatArrayOf(-1e9f, -1e9f)
+                magCollect = true
+                compassSign = 1f
+                val h0 = compassReading()?.get(0)
+                fun finish() {
+                    magCollect = false
+                    val rx = magMax[0] - magMin[0]
+                    val rz = magMax[1] - magMin[1]
+                    if (rx < 10f || rz < 10f) {
+                        calLog(String.format(Locale.US, "Compass calibration failed: the readings hardly changed (%.0f and %.0f µT). Did the robot turn?", rx, rz))
+                    } else {
+                        magBX = (magMax[0] + magMin[0]) / 2f
+                        magBZ = (magMax[1] + magMin[1]) / 2f
+                        getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("magBX", magBX).putFloat("magBZ", magBZ).remove("wallHeading").apply()
+                        wallHeading = Float.NaN   // the compass changed: the saved wall heading no longer fits (q or c saves it again)
+                        val ratio = rx / rz
+                        calLog(String.format(Locale.US, "Compass calibrated: offsets %.1f and %.1f µT, ranges %.0f and %.0f µT", magBX, magBZ, rx, rz) +
+                            if (ratio < 0.7f || ratio > 1.43f) ". The ranges differ a lot: metal near the phone bends the field, so the heading may be off by several degrees" else "")
+                    }
+                    done()
+                }
+                if (h0 == null) {
+                    magCollect = false
+                    calLog("Compass calibration: no steady reading. Keep the robot still and try again")
+                    done()
+                    return@postDelayed
+                }
+                turnAndWait("r 90") {
+                    val h1 = compassReading()?.get(0)
+                    if (h1 == null) {
+                        magCollect = false
+                        calLog("Compass calibration: no steady reading after the first turn")
+                        done()
+                        return@turnAndWait
+                    }
+                    val dh = norm180(h1 - h0)
+                    if (abs(dh) < 30f) {
+                        magCollect = false
+                        calLog(String.format(Locale.US, "Compass calibration failed: after a 90° right turn the heading changed only %.0f°. Is the phone's compass working, or is a magnet next to it?", dh))
+                        done()
+                        return@turnAndWait
+                    }
+                    compassSign = if (dh > 0f) 1f else -1f
+                    getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("compassSign", compassSign).apply()
+                    calLog(String.format(Locale.US, "A right turn of 90° changed the heading by %+.0f°: %s", dh,
+                        if (compassSign > 0f) "the heading counts the same way as the robot turns" else "the heading counts the opposite way, so the app reverses it"))
+                    turnAndWait("r 90") { turnAndWait("r 90") { turnAndWait("r 90") { finish() } } }
+                }
+            }, 1500)
+        }
+    }
+
+    private fun pauseLevel() {
+        levelHandler.removeCallbacks(levelTick)
+    }
+
+    private fun resumeLevel() {
+        if (!levelOn) return
+        tiltSamples.clear()
+        levelHandler.removeCallbacks(levelTick)
+        levelHandler.post(levelTick)
+    }
+
+    // The stepper may turn 90 / gain degrees from straight, so that the PHONE can reach 90 degrees
+    // (with a gain of 0.92 the phone only reaches 83 degrees when the stepper is at 90).
+    private fun sendLimit() {
+        if (!gainLearned || port == null) return
+        val lim = (90f / abs(tiltGain)).coerceIn(80f, 110f)
+        sendCommand(String.format(Locale.US, "m l %.1f", lim), quiet = true)
+    }
+
+    private fun levelStep() {
+        val now = SystemClock.elapsedRealtime()
+        while (tiltSamples.isNotEmpty() && now - tiltSamples.first().t > 400) tiltSamples.removeFirst()
+        if (tiltSamples.size < 8) { tiltText.text = t("Tilt: waiting for sensor…"); return }
+
+        val mean = tiltSamples.map { it.pitch }.average().toFloat()
+        val sd = sqrt(tiltSamples.map { (it.pitch - mean) * (it.pitch - mean) }.average()).toFloat()
+        val magOff = abs(tiltSamples.map { it.mag }.average().toFloat() - 9.81f)
+        val steady = sd < 0.25f && magOff < 0.5f   // not being shaken or accelerated
+        val err = targetPitch - mean
+        // Started by connecting: finish slightly above the target (0 to +0.5° up). Otherwise: within ±0.5°.
+        val inTol = (mean - targetPitch) in levelLow()..levelHigh()
+        tiltText.text = t(String.format(
+            Locale.US, "Tilt %+.2f°  target %+.1f°%s", mean, targetPitch,
+            when {
+                !steady -> "  (moving)"
+                inTol -> "  ✓"
+                else -> ""
+            }
+        ))
+        if (port == null || now < levelWaitUntil || !steady) return
+        if (motionBusy) {
+            if (now - lastRxAt > busyQuietMs) motionBusy = false else return
+        }
+        // Learn from the previous correction: how far did the phone really tilt?
+        if (pendingActive) {
+            pendingActive = false
+            val change = mean - pendingBefore
+            if (abs(pendingCmd) >= 3f) {
+                if (abs(change) < 0.3f) noEffect++ else noEffect = 0
+                val k = change / pendingCmd
+                if (abs(k) in 0.1f..10f) {
+                    tiltGain = if (gainLearned) 0.5f * tiltGain + 0.5f * k else k
+                    gainLearned = true
+                    getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("tiltGain", tiltGain).apply()
+                    sendLimit()
+                }
+                boost = 1f
+            } else {
+                val expected = tiltGain * pendingCmd
+                boost = if (abs(change) < 0.3f * abs(expected)) min(boost * 2f, 8f) else 1f
+            }
+        }
+
+        // Once per Auto-level start: the board only counts steps, so its idea of where the stepper is
+        // can be wrong (phone moved by hand, released coils). The phone's real tilt tells the truth:
+        // tell the board where it is (no movement), so its 90-degree limit means 90 degrees from level.
+        if (needSync && gainLearned) {
+            needSync = false
+            val theta = (mean / tiltGain).coerceIn(-90f, 90f)
+            sendCommand(String.format(Locale.US, "m s %.1f", theta), quiet = true)
+            levelWaitUntil = now + 500
+            return
+        }
+
+        if (noEffect >= 3) {
+            noEffect = 0
+            setAutoLevel(false)
+            val msg = "Auto-level stopped: the phone did not tilt after 3 corrections. Check the stepper's wiring and power, then try the 'Step +90°' button."
+            if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+            appendLog("[${t(msg)}]\n")
+            setStatus(msg)
+            return
+        }
+
+        // When started by connecting, aim for the middle of the allowed band, a quarter degree above the target
+        val error = targetPitch - mean + levelMid()
+        if (inTol) {
+            attempts = 0; gaveUp = false
+            if (levelAutoStarted) {
+                trackedAngle = targetPitch
+                setAutoLevel(false)
+                setStatus(String.format(Locale.US, "Auto-level done: %+.2f° from the target", mean - targetPitch))
+            }
+            return
+        }
+        if (gaveUp && abs(error) < 1.5f) return
+        gaveUp = false
+        if (attempts >= 12) {
+            gaveUp = true
+            attempts = 0
+            setStatus(String.format(Locale.US, "Auto-level: still %+.2f° off after 12 tries", error))
+            return
+        }
+
+        val limit = if (gainLearned) 30f else 10f
+        var cmd = (error / tiltGain * boost).coerceIn(-limit, limit)
+        if (abs(cmd) < 0.09f) cmd = if (cmd < 0) -0.09f else 0.09f   // at least one motor step
+        attempts++
+        pendingActive = true
+        pendingCmd = cmd
+        pendingBefore = mean
+        sendCommand(String.format(Locale.US, "m %.2f", cmd), quiet = true)
+        val rpm = speedSeek.progress + 1
+        levelWaitUntil = now + 700 + (abs(cmd) / (6f * rpm) * 1000f).toLong() + 500
+        tiltSamples.clear()
+    }
+
+    // ---------------------------------------------------------------- voice
+
+    // Tap to switch always-on voice on, tap again to switch it off.
 }
