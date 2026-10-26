@@ -1704,4 +1704,305 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     }
 
     // The recognizer returns several guesses, best first. Use the first one we understand.
+    private fun handleSpoken(candidates: List<String>) {
+        if (candidates.isEmpty()) return
+
+        for (heard in candidates) {
+            val command = parseVoice(heard) ?: continue
+            if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+            appendLog("Heard: \"$heard\"\n")
+            sendCommand(command)
+            return
+        }
+
+        if (log.isNotEmpty() && log.last() != '\n') log.append('\n')
+        appendLog("Heard: \"${candidates[0]}\" (no matching command)\n")
+    }
+
+    // Turns a spoken phrase into a board command, or null if it isn't recognized.
+    // Stop words are checked first so "stop" always wins over anything else in the phrase.
+    private fun parseVoice(raw: String): String? {
+        if (isZh) return parseChinese(raw)
+        var t = raw.lowercase()
+            .replace(Regex("-(?!\\d)"), " ")
+            .replace(Regex("[^a-z0-9.\\- ]"), " ")
+        t = numberWordsToDigits(t)
+
+        val words = t.split(" ").filter { it.isNotEmpty() }.toSet()
+        fun has(vararg w: String) = w.any { it in words }
+
+        val num = Regex("-?\\d+(\\.\\d+)?").find(t)?.value
+        val backwards = has("back", "backward", "backwards", "reverse", "counterclockwise", "minus", "negative")
+
+        // Help
+        if (has("help") || t.contains("command list") || t.contains("commands")) return "h"
+
+        // Obstacle stop distance: "obstacle distance twenty" (0 = off)
+        if (has("obstacle") && num != null) return "o ${num.toFloat().toInt().coerceIn(0, 200)}"
+
+        // Ultrasonic reading: "distance"
+        if (t.contains("distance")) return "u"
+
+        // Phone tilt (the stepper), measured from the straight-ahead default:
+        // "phone look straight"
+        if (has("look") && has("straight", "center", "home")) return "m h"
+
+        // Stepper: "stepper turn 90 degrees", "rotate 45 degrees back", "stepper speed 8"
+        if (has("stepper", "rotate")) {
+            if (has("stop", "release")) return "m x"
+            if (has("speed", "rpm") && num != null) {
+                return "m v ${num.toFloat().toInt().coerceIn(1, 15)}"
+            }
+            if (num != null) {
+                val deg = abs(num.toFloat()).coerceAtMost(3600f)
+                val signed = if (backwards || num.startsWith("-")) -deg else deg
+                return String.format(Locale.US, "m %.1f", signed)
+            }
+            if (has("half")) return "m 180"
+            return if (backwards) "m -360" else "m 360"
+        }
+
+        // Robot
+        if (has("stop", "brake", "halt", "freeze")) return "0"
+        if (has("speed") && num != null) return "v ${num.toFloat().toInt().coerceIn(5, 60)}"
+        if (has("align")) return "a"
+        if (has("left", "right")) {
+            val deg = num?.let { abs(it.toFloat()).coerceIn(1f, 360f) } ?: 90f
+            return String.format(Locale.US, "%s %.0f", if (has("left")) "l" else "r", deg)
+        }
+
+        // "go forward 50 centimeters", "back 1 meter", "forward 40" (cm), "go forward" (30 cm)
+        val isForward = has("forward", "forwards", "ahead", "go", "drive", "move")
+        if (isForward && !backwards) {   // the robot only goes forward
+            val inMeters = has("meter", "meters", "metre", "metres")
+            val cm = if (num != null) abs(num.toFloat()) * (if (inMeters) 100f else 1f) else DEFAULT_CM
+            return String.format(Locale.US, "%s %.1f", "f", cm.coerceAtMost(500f))
+        }
+        return null
+    }
+
+    // Chinese phrase to board command. Works on the joined text, e.g. "前进五十厘米".
+    private fun parseChinese(raw: String): String? {
+        val t = raw.replace(" ", "")
+        fun has(vararg w: String) = w.any { t.contains(it) }
+
+        val num = zhNumber(t)
+        val backwards = has("后退", "向后", "往后", "倒退", "后转", "反转", "逆时针", "负")
+
+        if (has("帮助", "命令")) return "h"
+
+        // 障碍距离二十 (0 = 关闭)
+        if (has("障碍") && num != null) return "o ${num.coerceIn(0, 200)}"
+
+        // Ultrasonic reading: "距离"
+        if (has("距离")) return "u"
+
+        // 手机看正前方
+        if (has("手机", "看") && has("正前", "正", "平视", "回正", "复位")) return "m h"
+
+        // Stepper: "步进转九十度", "旋转四十五度后退", "步进速度八"
+        if (has("步进", "旋转")) {
+            if (has("停", "释放")) return "m x"
+            if (has("速度", "转速") && num != null) return "m v ${num.coerceIn(1, 15)}"
+            if (num != null) {
+                val deg = abs(num).coerceAtMost(3600).toFloat()
+                return String.format(Locale.US, "m %.1f", if (backwards) -deg else deg)
+            }
+            if (has("半圈", "一半")) return "m 180"
+            return if (backwards) "m -360" else "m 360"
+        }
+
+        // Robot
+        if (has("停", "刹车", "制动")) return "0"
+        if (has("速度", "转速") && num != null) return "v ${num.coerceIn(5, 60)}"
+        if (has("对齐")) return "a"
+        if (has("左", "右")) {
+            val deg = num?.let { abs(it).coerceIn(1, 360) } ?: 90
+            return "${if (has("左")) "l" else "r"} $deg"
+        }
+
+        val forward = has("前进", "向前", "往前", "前")
+        if (forward && !backwards) {   // the robot only goes forward
+            val mUnit = !has("厘米", "公分", "cm") && has("米")
+            val cm = if (num != null) abs(num) * (if (mUnit) 100f else 1f) else DEFAULT_CM
+            return String.format(Locale.US, "%s %.1f", "f", cm.coerceAtMost(500f))
+        }
+        return null
+    }
+
+    // First Chinese (or ASCII) number in the text: "五十" -> 50, "一百八十" -> 180, "两百" -> 200
+    private fun zhNumber(text: String): Int? {
+        val run = Regex("[零〇一二两三四五六七八九十百0-9]+").find(text)?.value ?: return null
+        run.toIntOrNull()?.let { return it }
+        val digits = mapOf('零' to 0, '〇' to 0, '一' to 1, '二' to 2, '两' to 2, '三' to 3,
+            '四' to 4, '五' to 5, '六' to 6, '七' to 7, '八' to 8, '九' to 9)
+        var total = 0
+        var cur = 0
+        var prevDigit = false
+        for (ch in run) {
+            val d = digits[ch] ?: if (ch in '0'..'9') ch - '0' else null
+            when {
+                d != null -> { cur = if (prevDigit) cur * 10 + d else d; prevDigit = true }
+                ch == '十' -> { total += (if (cur == 0) 1 else cur) * 10; cur = 0; prevDigit = false }
+                ch == '百' -> { total += (if (cur == 0) 1 else cur) * 100; cur = 0; prevDigit = false }
+            }
+        }
+        return total + cur
+    }
+
+    // Long-press on Voice: help or language.
+    private fun showVoiceMenu() {
+        val items = arrayOf(
+            "Voice commands (help)",
+            (if (!isZh) "✓ " else "") + "English",
+            (if (isZh) "✓ " else "") + "中文 (Chinese)"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Voice")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showVoiceHelp()
+                    1 -> setVoiceLanguage("en")
+                    2 -> setVoiceLanguage("zh")
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun setVoiceLanguage(lang: String) {
+        if (lang == voiceLang) return
+        if (downloading) {
+            Toast.makeText(this, t("Wait for the model download to finish"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        voiceWanted = false
+        stopListening()
+        try { voskModel?.close() } catch (_: Exception) {}
+        voskModel = null
+        voiceLang = lang
+        getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("voiceLang", lang).apply()
+        updateVoiceButton()
+        setStatus(
+            if (isZh) "Voice language: 中文. Tap Voice to start (说“请”加命令)."
+            else "Voice language: English. Tap Voice to start."
+        )
+    }
+
+    // "ninety" -> "90", "one hundred eighty" -> "180", "forty five" -> "45"
+    private fun numberWordsToDigits(text: String): String {
+        val units = mapOf(
+            "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
+            "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11,
+            "twelve" to 12, "thirteen" to 13, "fourteen" to 14, "fifteen" to 15,
+            "sixteen" to 16, "seventeen" to 17, "eighteen" to 18, "nineteen" to 19
+        )
+        val tens = mapOf(
+            "twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50,
+            "sixty" to 60, "seventy" to 70, "eighty" to 80, "ninety" to 90
+        )
+
+        val out = mutableListOf<String>()
+        var acc = -1  // -1 means "not inside a number"
+        for (word in text.split(" ").filter { it.isNotEmpty() }) {
+            val u = units[word]
+            val tn = tens[word]
+            when {
+                u != null -> acc = (if (acc < 0) 0 else acc) + u
+                tn != null -> acc = (if (acc < 0) 0 else acc) + tn
+                word == "hundred" -> acc = (if (acc < 0) 1 else acc) * 100
+                else -> {
+                    if (acc >= 0) {
+                        out.add(acc.toString())
+                        acc = -1
+                    }
+                    out.add(word)
+                }
+            }
+        }
+        if (acc >= 0) out.add(acc.toString())
+        return out.joinToString(" ")
+    }
+
+    private fun showVoiceHelp() {
+        val zhText = """
+            开启后一直监听。每条命令都要加“请”，例如“请左转”、“请前进五十厘米”。
+            只有“停”不需要“请”。
+
+            小车
+              左转 / 右转（默认 90 度，也可说“左转四十五度”）
+              前进五十厘米 / 后退一米（走指定距离，不说距离就是 30 厘米）
+              速度三十（行驶速度，厘米/秒，5 到 60）
+              对齐（转到最近的方向）
+              停 或 刹车
+
+            手机俯仰
+              手机看正前方：回到默认位置（平视）
+
+            步进电机（说“步进”或“旋转”）
+              步进前进 / 步进后退
+              步进半圈
+              旋转九十度 / 步进四十五度后退
+              步进速度八
+              步进停止
+
+            传感器
+              距离：读取超声波距离
+              障碍距离二十（前方 20 厘米内有东西就停；零 = 关闭）
+
+            其他
+              帮助：打印板子的命令列表
+
+            长按“Voice”可以切换语言。中文模型需要先下载一次（约 40 MB），之后离线运行。
+            中文识别没有限制词表，所以比英文更容易听错；没有匹配的命令时不会发送任何东西。
+        """.trimIndent()
+        if (isZh) {
+            AlertDialog.Builder(this).setTitle("语音命令").setMessage(zhText)
+                .setPositiveButton("关闭", null).show()
+            return
+        }
+        val text = """
+            Voice stays on once you tap the button. Say "please" with every command,
+            for example "please turn left" or "go forward fifty centimeters please".
+            Only "stop" works without "please".
+
+            Robot
+              "turn left" / "turn right" (90 degrees; or "turn left 45 degrees")
+              "go forward 50 centimeters" / "back 1 meter" (drives that distance;
+                with no distance it drives 30 cm)
+              "speed thirty" (drive speed in cm/s, 5 to 60)
+              "align" (turn to the closest axis)
+              "stop" or "brake"
+
+            Phone tilt
+              "phone look straight" goes back to the default, looking straight
+
+            Stepper (say "stepper" or "rotate")
+              "stepper forward" / "stepper back"
+              "stepper half turn"
+              "rotate 90 degrees" / "stepper 45 degrees back"
+              "stepper speed 8"
+              "stepper stop"
+
+            Sensor
+              "distance" reads the ultrasonic sensor
+              "obstacle distance twenty" (stop if something is within 20 cm; zero = off)
+
+            Other
+              "help" prints the board's command list
+
+            Tap Voice again to switch it off. It pauses while the app is in the background.
+            It runs offline on the phone and only knows the words above. Say numbers as
+            words ("ninety", "one hundred eighty"). Heard commands are shown in the log,
+            and if nothing matches, nothing is sent.
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Voice commands")
+            .setMessage(text)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    // The Commands dialog: groups with a heading, each command in bold with its explanation under it. Tap one to use it.
 }
