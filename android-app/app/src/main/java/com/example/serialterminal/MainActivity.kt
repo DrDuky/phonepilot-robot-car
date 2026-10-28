@@ -2005,4 +2005,179 @@ class MainActivity : AppCompatActivity(), SerialInputOutputManager.Listener {
     }
 
     // The Commands dialog: groups with a heading, each command in bold with its explanation under it. Tap one to use it.
+    private fun showCommandList() {
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(8), px(20), px(8)) }
+        lateinit var dialog: AlertDialog
+        box.addView(TextView(this).apply { text = t("Tap a command to put it in the box. You can then add a value and press Send."); setPadding(0, px(4), 0, px(8)) })
+        for ((group, cmds) in COMMAND_GROUPS) {
+            box.addView(TextView(this).apply {
+                text = t(group)
+                textSize = 17f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, px(16), 0, px(4))
+            })
+            for (c in cmds) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(px(8), px(8), px(8), px(8))
+                    val tv = android.util.TypedValue()
+                    if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) setBackgroundResource(tv.resourceId)
+                    setOnClickListener { dialog.dismiss(); insertCommand(c.insert) }
+                }
+                row.addView(TextView(this).apply {
+                    text = c.display
+                    textSize = 16f
+                    typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                })
+                row.addView(TextView(this).apply { text = t(c.help); textSize = 14f; setPadding(0, px(2), 0, 0) })
+                box.addView(row)
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(box) }
+        dialog = AlertDialog.Builder(this)
+            .setTitle(t("Commands"))
+            .setView(scroll)
+            .setNegativeButton(t("Close"), null)
+            .create()
+        dialog.show()
+    }
+
+    // Puts a command in the input box; the user finishes it (if needed) and presses Send.
+    private fun insertCommand(text: String) {
+        sendInput.setText(text)
+        sendInput.setSelection(text.length)
+        sendInput.requestFocus()
+    }
+
+    private var lastTouchAt = 0L   // when the log was last touched (the user may be scrolling it)
+
+    private fun appendLog(text: String) {
+        val scrollBefore = logScroll.scrollY
+
+        log.append(text)
+        if (log.length > MAX_LOG_CHARS) {
+            log.delete(0, log.length - MAX_LOG_CHARS)
+        }
+
+        // The oldest text is cut off when the log gets long. That moves everything up, so a view that is
+        // scrolled up must move up by the same height to keep showing the same lines.
+        var removedPx = 0
+        val cut = logText.length() + text.length - MAX_LOG_CHARS
+        if (cut > 0) {
+            val layout = logText.layout
+            if (layout != null && logText.length() > 0) {
+                removedPx = layout.getLineTop(layout.getLineForOffset(minOf(cut, logText.length() - 1)))
+            }
+        }
+
+        // Append in place instead of replacing the whole text. Replacing the text of a
+        // selectable TextView resets its selection, which makes the ScrollView jump to the top.
+        logText.append(text)
+        val shown = logText.editableText
+        if (shown != null && shown.length > MAX_LOG_CHARS) {
+            shown.delete(0, shown.length - MAX_LOG_CHARS)
+        }
+
+        if (autoScroll) {
+            logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+        } else {
+            // Scroll: off. Keep the view on the same lines. It is put back before the next frame is drawn (no flicker),
+            // but not while the user is scrolling it by hand (their finger or the fling after it wins).
+            val target = maxOf(0, scrollBefore - removedPx)
+            fun restore() {
+                if (SystemClock.elapsedRealtime() - lastTouchAt < 1500) return
+                if (logScroll.scrollY != target) logScroll.scrollTo(0, target)
+            }
+            logScroll.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    logScroll.viewTreeObserver.removeOnPreDrawListener(this)
+                    restore()
+                    return true
+                }
+            })
+            logScroll.post { restore() }
+        }
+    }
+
+    // ---- Language: the screen and the app's messages can be shown in Chinese (the button in the bottom row switches).
+    // The board's own messages are translated line by line when they are usual ones; the others stay in English.
+    private var uiZh = false
+    private var statusEn = ""
+    private lateinit var langButton: Button
+    private val dispBuf = StringBuilder()    // the board's text until a line is complete (lines are translated whole)
+
+    private fun t(en: String): String = if (uiZh) Zh.tr(en) else en
+
+    private fun displayText(text: String): String {
+        if (!uiZh) return text
+        val out = StringBuilder()
+        for (ch in text) {
+            if (ch == '\n') {
+                out.append(Zh.tr(dispBuf.toString().trimEnd('\r'))).append('\n')
+                dispBuf.setLength(0)
+            } else if (dispBuf.length < 300) dispBuf.append(ch)
+        }
+        return out.toString()
+    }
+
+    // Walks the screen and translates the fixed labels (the texts that code sets itself are handled where they are set)
+    private fun translateViews(v: View) {
+        if (v is ViewGroup) { for (i in 0 until v.childCount) translateViews(v.getChildAt(i)); return }
+        if (v is TextView && v !is EditText && v !== statusText && v !== logText && v !== tiltText &&
+            v !== connectButton && v !== levelButton && v !== scrollButton && v !== langButton && v !== voiceButton) {
+            val key = (v.tag as? String) ?: v.text.toString()
+            if (Zh.known(key)) { v.tag = key; v.text = t(key) }
+        }
+    }
+
+    private fun applyLanguage() {
+        dispBuf.setLength(0)
+        langButton.text = if (uiZh) "English" else "中文"
+        translateViews(window.decorView)
+        sendInput.hint = t("Command (newline is added)")
+        scrollButton.text = t(if (autoScroll) "Scroll: on" else "Scroll: off")
+        levelButton.text = t(if (levelOn) "Auto-level: on" else "Auto-level: off")
+        connectButton.text = t(if (port != null) "Disconnect" else "Connect")
+        if (!levelOn) tiltText.text = t("Tilt: off")
+        statusText.text = t(if (statusEn.isEmpty()) "Not connected" else statusEn)
+        updateVoiceButton()
+        val panel = findViewById<LinearLayout>(R.id.quickPanel)
+        panel.removeAllViews()
+        quickButtons.clear()
+        adjustButton = null
+        buildQuickButtons()
+        quickButtons.forEach { it.isEnabled = port != null }
+    }
+
+    private fun setStatus(message: String) {
+        statusEn = message
+        statusText.text = t(message)
+    }
+
+    private fun setConnected(connected: Boolean) {
+        connectButton.text = t(if (connected) "Disconnect" else "Connect")
+        baudInput.isEnabled = !connected
+        sendButton.isEnabled = connected
+        sendInput.isEnabled = connected
+        quickButtons.forEach { it.isEnabled = connected }
+        if (!connected) { adjustOn = null; adjustButton?.text = adjustText() }
+        speedSeek.isEnabled = connected
+        levelButton.isEnabled = connected
+        if (!connected && levelOn) setAutoLevel(false)
+        if (!connected) stopMotion()
+        driveSeek.isEnabled = connected
+        obstacleSeek.isEnabled = connected
+        voiceButton.isEnabled = connected
+        if (!connected) {
+            voiceWanted = false
+            stopListening()
+            updateVoiceButton()
+        }
+        if (!connected && statusText.text.isNullOrEmpty()) setStatus("Not connected")
+    }
 }
+
+/** One entry in the command list: text shown, text inserted in the input box, description. */
+data class Cmd(val display: String, val insert: String, val help: String)
